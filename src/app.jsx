@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { insertAt, beginPreview, closestSlot, capturePositions, animateReflow } from './reorder'
+import React, { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Glass, Button, Slider, Switch, Modal, Stepper, Spinner } from 'glisse'
 import {
@@ -104,7 +105,30 @@ function App() {
   const apps = useMemo(() => catalog(source), [source])
   const map = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps])
   const { home, dock, recent } = layout || { home: [], dock: [], recent: [] }
-  const pages = useMemo(() => pack(home, cols, rows), [home, cols, rows])
+  const previewHome = drag?.area === 'home' ? drag.order : home
+  const previewDock = drag?.area === 'dock' ? drag.order : dock
+  const pages = useMemo(() => pack(previewHome, cols, rows), [previewHome, cols, rows])
+  const floating = useRef(null),
+    reflow = useRef(null)
+  function remember(g, drop) {
+    if (!reduce) reflow.current = { positions: capturePositions(g.area), area: g.area, id: g.id, drop }
+  }
+  useLayoutEffect(() => {
+    const f = reflow.current
+    if (f) {
+      reflow.current = null
+      animateReflow(f.positions, f.area, f.id, f.drop)
+    }
+    if (floating.current && gesture.current?.translation)
+      floating.current.style.transform = gesture.current.translation
+  }, [drag, layout])
+  useEffect(() => {
+    function cancel() {
+      if (gesture.current) end({ pointerId: gesture.current.pointer }, true)
+    }
+    window.addEventListener('blur', cancel)
+    return () => window.removeEventListener('blur', cancel)
+  }, [])
   const inLibrary = page === 'library'
   const current = inLibrary ? pages.length : Math.min(page, pages.length - 1)
   const [libraryReady, prepare] = useState(false)
@@ -256,6 +280,11 @@ function App() {
   }, [city])
   useEffect(() => {
     function key(e) {
+      if (gesture.current?.preview) {
+        if (e.key === 'Escape') end({ pointerId: gesture.current.pointer }, true)
+        e.preventDefault()
+        return
+      }
       if (e.key === 'F11') {
         e.preventDefault()
         send('full')
@@ -344,7 +373,7 @@ function App() {
     if (!edit && area !== 'corner' && !inLibrary)
       g.long = setTimeout(() => {
         editing(true)
-        g.drag = !!id
+        g.drag = !!id && area !== 'recent'
         clickBlock.current = Date.now() + 650
       }, 490)
   }
@@ -358,23 +387,34 @@ function App() {
       g.moved = true
     }
     if (g.drag && g.moved) {
-      const hit = document
-        .elementsFromPoint(e.clientX, e.clientY)
-        .find((el) => el.dataset.tile && el.dataset.tile !== g.id && el.dataset.area === g.area)
-      g.over = hit?.dataset.tile
+      if (!g.preview) {
+        // Capture on a stable ancestor so changing pages cannot lose the pointer.
+        e.currentTarget.setPointerCapture(g.pointer)
+        beginPreview(g, strip.current, layout[g.area], cols, rows, current, labels)
+      }
+      g.translation = 'translate3d(' + (g.left + x) + 'px,' + (g.top + y) + 'px,0)'
+      if (floating.current) floating.current.style.transform = g.translation
+      let page = g.page
       if (
         g.area === 'home' &&
         (e.clientX < 32 || e.clientX > width - 32) &&
-        Date.now() - (g.edge || 0) > 800
+        Date.now() - (g.edge || 0) > 700
       ) {
-        const d = e.clientX < 32 ? -1 : 1
-        if (current + d >= 0 && current + d < pages.length) {
+        const next = page + (e.clientX < 32 ? -1 : 1)
+        if (g.slots.some((s) => s.page === next)) {
+          page = next
           g.edge = Date.now()
-          changePage(d)
-          g.dropPage = current + d
+          go(page)
         }
       }
-      move({ id: g.id, area: g.area, x, y, over: g.over })
+      const slot = closestSlot(g, e.clientX, e.clientY, page)
+      if (!g.preview || (slot && slot.index !== g.index)) {
+        remember(g)
+        g.page = page
+        g.index = slot?.index ?? g.index
+        g.preview = insertAt(g.order, g.id, g.index)
+        move({ id: g.id, area: g.area, order: g.preview })
+      }
     } else if (g.moved && !g.drag && Math.abs(x) > Math.abs(y))
       strip.current?.style.setProperty('--pull', Math.max(-160, Math.min(160, x * 0.52)) + 'px')
   }
@@ -385,22 +425,16 @@ function App() {
     gesture.current = null
     move(null)
     strip.current?.style.setProperty('--pull', '0px')
-    if (cancel || !g.moved) return
-    clickBlock.current = Date.now() + 240
-    if (g.drag) {
-      const other = g.over || pages[g.dropPage]?.at(-1)?.id
-      if (other && other !== g.id) {
-        const order = [...layout[g.area]],
-          from = order.indexOf(g.id),
-          to = order.indexOf(other)
-        if (from !== -1 && to !== -1) {
-          order.splice(from, 1)
-          order.splice(to, 0, g.id)
-          save({ ...layout, [g.area]: order })
-        }
-      }
+    if (g.preview) {
+      clickBlock.current = Date.now() + 340
+      remember(g, floating.current?.getBoundingClientRect())
+      if (cancel) go(g.origin)
+      else if (g.index !== g.from) save({ ...layout, [g.area]: g.preview })
       return
     }
+    if (cancel || !g.moved) return
+    clickBlock.current = Date.now() + 240
+    if (g.drag) return
     let x = e.clientX - g.x,
       y = e.clientY - g.y
     if (g.area === 'corner' && y > 40 && y > Math.abs(x)) {
@@ -416,21 +450,26 @@ function App() {
       app = map.get(id) || { name: '未インストール', id },
       name = widget ? widgetNames[kind] : app.label || app.name
     const moving = drag?.id === id && drag?.area === area
+    if (moving)
+      return (
+        <div
+          key={id}
+          style={style}
+          data-area={area}
+          data-tile={id}
+          className={
+            'tile vacancy ' + (widget ? 'wide ' : '') + (area === 'home' && labels ? 'labeled' : '')
+          }
+          aria-label="移動先"
+        />
+      )
     return (
       <div
         key={id}
-        className={[
-          'tile',
-          widget ? 'wide' : '',
-          moving ? 'lift' : '',
-          drag?.over === id ? 'over' : '',
-        ].join(' ')}
+        className={['tile', widget ? 'wide' : ''].join(' ')}
         data-tile={id}
         data-area={area}
-        style={{
-          ...style,
-          ...(moving ? { transform: 'translate(' + drag.x + 'px,' + drag.y + 'px) scale(1.1)' } : {}),
-        }}
+        style={style}
       >
         <button
           title={name}
@@ -463,7 +502,7 @@ function App() {
           )}
           {area === 'home' && labels && <span className="caption">{name}</span>}
         </button>
-        {edit && area !== 'recent' && (
+        {edit && area !== 'floating' && area !== 'recent' && (
           <button
             className="remove"
             aria-label={name + 'を外す'}
@@ -515,7 +554,7 @@ function App() {
       onPointerUp={end}
       onPointerCancel={(e) => end(e, true)}
       onWheel={(e) => {
-        if (screen || Date.now() - wheel.current < 470) return
+        if (screen || gesture.current?.preview || Date.now() - wheel.current < 470) return
         let delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
         if (Math.abs(delta) > 12) {
           changePage(Math.sign(delta))
@@ -540,6 +579,7 @@ function App() {
       <div
         onPointerDownCapture={(e) => {
           if (
+            !(edit && e.target.closest('.tile')) &&
             e.clientX >= width * 0.72 &&
             e.clientY < Math.max(66, height * 0.105) &&
             !e.target.closest('nav,input')
@@ -675,7 +715,7 @@ function App() {
         </div>
         <footer>
           <Glass className="dock" style={{ borderRadius: ds * 0.48 }}>
-            {dock.map((id) => tile(id, 'dock'))}
+            {previewDock.map((id) => tile(id, 'dock'))}
             {dock.length > 0 && <i className="separator" />}
             {dockRecent.map((id) => tile(id, 'recent'))}
             <button className="library" aria-label="アプリライブラリ" onClick={() => toLibrary()}>
@@ -684,6 +724,16 @@ function App() {
           </Glass>
         </footer>
       </div>
+      {drag && (
+        <div
+          className={'floating ' + (drag.area === 'dock' ? 'from-dock' : '')}
+          ref={floating}
+          aria-hidden="true"
+          inert
+        >
+          {tile(drag.id, 'floating')}
+        </div>
+      )}
       {screen === 'center' && (
         <Center {...{ sys, full, close, panel, open, launchArt, dark, setDark }} />
       )}

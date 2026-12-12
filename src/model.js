@@ -109,27 +109,44 @@ export function initial(apps) {
   return { home, dock, recent: [] }
 }
 // Fill free cells in reading order. Each widget occupies four cells.
-export function pack(home, cols, rows) {
-  let pages = [[]],
-    occupied = new Set()
-  for (const id of home) {
+export function createPacker(cols, rows) {
+  let page = 0
+  const occupied = new Uint8Array(cols * rows)
+  function find(id, commit = false) {
     const size = id.startsWith('@') ? 2 : 1
-    let found = false
-    for (let index = 0; !found; index++) {
-      if (index >= cols * rows) {
-        pages.push([])
-        occupied.clear()
-        index = 0
-      }
-      const x = index % cols,
-        y = Math.floor(index / cols)
+    for (let i = 0; i <= occupied.length; i++) {
+      const overflow = i === occupied.length
+      const n = overflow ? 0 : i
+      const x = n % cols,
+        y = Math.floor(n / cols)
       if (x + size > cols || y + size > rows) continue
-      const cells = size == 1 ? [index] : [index, index + 1, index + cols, index + cols + 1]
-      if (cells.some((c) => occupied.has(c))) continue
-      cells.forEach((c) => occupied.add(c))
-      pages.at(-1).push({ x, y, size, id })
-      found = true
+      if (
+        !overflow &&
+        (occupied[n] ||
+          (size === 2 && (occupied[n + 1] || occupied[n + cols] || occupied[n + cols + 1])))
+      )
+        continue
+      const slot = { x, y, size, id, page: page + Number(overflow) }
+      if (commit) {
+        if (overflow) {
+          page++
+          occupied.fill(0)
+        }
+        occupied[n] = 1
+        if (size === 2) occupied[n + 1] = occupied[n + cols] = occupied[n + cols + 1] = 1
+      }
+      return slot
     }
+  }
+  return { peek: (id) => find(id), add: (id) => find(id, true) }
+}
+export function pack(home, cols, rows) {
+  const pages = [[]],
+    packer = createPacker(cols, rows)
+  for (const id of home) {
+    const { page, ...tile } = packer.add(id)
+    if (page === pages.length) pages.push([])
+    pages[page].push(tile)
   }
   return pages
 }

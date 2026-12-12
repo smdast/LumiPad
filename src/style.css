@@ -334,17 +334,44 @@ nav {
   width: 16px;
   stroke-width: 3;
 }
-.tile.lift {
-  z-index: 6;
+.floating {
+  position: fixed;
+  left: 0;
+  top: 0;
   pointer-events: none;
-  filter: drop-shadow(0 10px 14px #0005);
+  z-index: 12;
+  will-change: transform;
 }
-.tile.lift .launch {
-  animation: none;
-  transform: none;
+.floating .tile {
+  scale: 1.06;
+  opacity: 0.93;
+  filter: drop-shadow(0 12px 15px #04031b66);
 }
-.tile.over {
-  scale: 0.82;
+.floating.from-dock .tile {
+  height: var(--ds);
+  width: var(--ds);
+}
+.vacancy {
+  border-radius: 24%;
+  background: #f5fbff32;
+  outline: 2px dashed #fffe;
+  outline-offset: 5px;
+  box-shadow:
+    inset 0 0 18px #ffffff4f,
+    0 0 0 7px #1121423d;
+  animation: appear 0.2s var(--ease);
+}
+.vacancy.wide {
+  border-radius: 18%;
+}
+.vacancy.labeled {
+  margin-bottom: 18px;
+}
+@keyframes appear {
+  from {
+    opacity: 0.3;
+    scale: 0.93;
+  }
 }
 .pager,
 footer,
