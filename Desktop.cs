@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Drawing.Imaging;
 using System.Management;
 using System.Net.NetworkInformation;
@@ -16,6 +17,24 @@ static class Desktop
         thread.IsBackground = true;
         thread.Start();
         return done.Task;
+    }
+    // Reuse two STA workers instead of creating a thread for each library icon.
+    static readonly Lazy<BlockingCollection<Action>> workers = new(() =>
+    {
+        var jobs = new BlockingCollection<Action>();
+        for (int i = 0; i < 2; i++)
+        {
+            var worker = new Thread(() => { foreach (var job in jobs.GetConsumingEnumerable()) job(); }) { IsBackground = true };
+            worker.SetApartmentState(ApartmentState.STA);
+            worker.Start();
+        }
+        return jobs;
+    });
+    public static Task<byte[]?> IconAsync(string id)
+    {
+        var result = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        workers.Value.Add(() => { try { result.SetResult(Icon(id)); } catch { result.SetResult(null); } });
+        return result.Task;
     }
     static dynamic Folder()
     {
@@ -42,10 +61,22 @@ static class Desktop
     {
         dynamic item = Folder().ParseName(id);
         if (item == null) return false;
-        item.InvokeVerb();
+        try
+        {
+            string? path = null;
+            try { path = item.ExtendedProperty("System.Link.TargetParsingPath") as string; } catch (COMException) { }
+            if (!WindowActivation.TryShow(id, path)) item.InvokeVerb();
+            return true;
+        }
+        finally { Marshal.FinalReleaseComObject(item); }
+    }
+    public static bool Open(string id, string target)
+    {
+        if (id == "files" && WindowActivation.TryShow("!files")) return true;
+        if (id == "task" && WindowActivation.TryShow("!task", Path.Combine(Environment.SystemDirectory, "Taskmgr.exe"))) return true;
+        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         return true;
     }
-    public static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
     public static readonly Dictionary<string, string> Links = new()
     {
         ["files"] = "explorer.exe",
@@ -141,6 +172,6 @@ static class Desktop
         int? battery = (power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery) || power.BatteryLifePercent > 1 || power.BatteryLifePercent < 0) ? null : (int)Math.Round(power.BatteryLifePercent * 100);
         long total = 0, free = 0;
         try { var drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!); total = drive.TotalSize; free = drive.AvailableFreeSpace; } catch { }
-        return new { type = "state", vol, muted, online, wifi, brightness, battery, charging = power.PowerLineStatus == PowerLineStatus.Online, total, free };
+        return new { type = "state", vol, muted, online, wifi, brightness, battery, charging = battery != null && power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging), plugged = power.PowerLineStatus == PowerLineStatus.Online, total, free };
     }
 }

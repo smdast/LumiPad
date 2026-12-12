@@ -1,0 +1,238 @@
+.art.custom:has(img:not(.loaded)):before {
+  content: attr(data-first);
+  position: absolute;
+  color: #3c79db;
+  font-weight: 600;
+  font-size: 1.25em;
+}
+.system i.charging b {
+  background: #53ee75;
+}
+.system i.charging svg {
+  position: absolute;
+  inset: -4px 0 0 3px;
+  color: #fff;
+  stroke: #144c2c;
+  stroke-width: 1.45;
+  filter: drop-shadow(0 1px 1px #0004);
+}
+.veil {
+  touch-action: none;
+  transition: opacity 0.15s;
+}
+.veil .center,
+.veil .output-card {
+  translate: 0 var(--rise, 0);
+  transition: translate 0.15s ease-out;
+}
+.veil.dismissing {
+  opacity: 0;
+}
+.veil.dismissing .center,
+.veil.dismissing .output-card {
+  translate: 0 -40vh;
+}
+.media .output-btn {
+  border-radius: 50%;
+  background: #fff3;
+  padding: 0.32em;
+}
+.media .output-link {
+  font-size: 0.95em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.output-card {
+  --lg-glass: #151935b8;
+  --lg-blur: 24px;
+  width: min(390px, 84vw);
+  padding: 22px;
+  animation: open 0.35s var(--ease);
+  transform-origin: top right;
+}
+.device-list {
+  max-height: 52vh;
+  overflow: auto;
+  margin: 15px 0;
+}
+.device-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 17px;
+  text-align: left;
+}
+.device-list button[aria-pressed='true'] {
+  background: #167af5b8;
+}
+.device-list button:hover {
+  box-shadow: inset 0 0 0 1px #fff6;
+}
+.device-list button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.device-list svg {
+  width: 22px;
+  flex: none;
+}
+.grid-option > span,
+.scale-option > :nth-child(2) {
+  flex: 1;
+}
+.scale-option span {
+  min-width: 126px;
+}
+.scale-option output {
+  width: 45px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.options small {
+  color: #ffffffc9;
+}
+.options .grid-option button + button {
+  margin: 0;
+}
+.dots button svg {
+  opacity: 0.52;
+}
+.dots button[aria-current='true'] svg {
+  opacity: 1;
+}
+.dots {
+  gap: 0;
+  max-width: 70vw;
+}
+.dots button {
+  flex: 0 1 17px;
+  min-width: 9px;
+}
+.library-page {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 5vw;
+}
+.lib-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 1.6vh 1.5vw;
+  flex: none;
+}
+.lib-header strong {
+  font-size: clamp(18px, 1.65vw, 26px);
+  margin-right: auto;
+  text-shadow: 0 1px 8px #0004;
+  white-space: nowrap;
+}
+.lib-header > :has(input) {
+  max-width: 40vw;
+}
+.lib-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #fff7 transparent;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
+}
+.lib-grid {
+  position: relative;
+  width: 100%;
+  text-align: center;
+  min-height: 60px;
+}
+.lib-icon {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 12px 6px 0;
+  gap: 7px;
+  touch-action: pan-y;
+}
+.lib-icon .art {
+  height: var(--lib-icon);
+  width: var(--lib-icon);
+  transition: scale 0.23s var(--ease);
+  flex: none;
+}
+.lib-icon:hover .art {
+  scale: 1.06;
+}
+.lib-icon:active .art {
+  scale: 0.9;
+}
+.lib-icon > span:last-child {
+  font-size: clamp(12px, 1vw, 15px);
+  font-weight: 550;
+  max-width: 100%;
+  line-height: 1.18;
+  text-shadow:
+    0 1px 4px #020725cc,
+    0 1px 10px #090b35aa;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.menu-shield {
+  position: absolute;
+  inset: 0;
+  background: #07152a24;
+}
+.lib-menu {
+  --lg-glass: #151627c9;
+  --lg-blur: 25px;
+  width: 252px;
+  padding: 8px;
+  animation: open 0.23s var(--ease);
+  transform-origin: center;
+}
+.lib-menu strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  opacity: 0.83;
+  padding: 8px 12px;
+}
+.lib-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px;
+  width: 100%;
+  border-radius: 14px;
+}
+.lib-menu button:hover,
+.lib-menu button:focus-visible {
+  background: #ffffff28;
+}
+.lib-menu svg {
+  width: 20px;
+}
+@media (max-width: 750px) {
+  .lib-header {
+    gap: 8px;
+  }
+  .lib-header strong {
+    font-size: 16px;
+  }
+  .lib-header > :has(input) {
+    max-width: 34vw;
+  }
+}

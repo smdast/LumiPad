@@ -85,6 +85,8 @@ class Home : Form
             };
             Web.WebMessageReceived += Receive;
             Web.Navigate(Origin);
+            Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
+            FormClosed += (_, _) => Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
         }
         catch (Exception ex)
         {
@@ -92,18 +94,18 @@ class Home : Form
             Close();
         }
     }
-    readonly SemaphoreSlim iconSlots = new(3);
+    readonly Dictionary<string, Task<byte[]?>> pendingIcons = new();
     async void RespondIcon(string id, CoreWebView2WebResourceRequestedEventArgs e, CoreWebView2Deferral def)
     {
-        await iconSlots.WaitAsync();
+        if (!pendingIcons.TryGetValue(id, out var pending)) pendingIcons[id] = pending = Desktop.IconAsync(id);
         try
         {
-            byte[]? data = await Desktop.Shell(() => Desktop.Icon(id));
+            byte[]? data = await pending;
             if (data != null) icons[id] = data;
-            if (!IsDisposed) e.Response = Web.Environment.CreateWebResourceResponse(data == null ? null : new MemoryStream(data), data == null ? 404 : 200, "Icon", "Content-Type: image/png");
+            if (!IsDisposed) e.Response = Web.Environment.CreateWebResourceResponse(data == null ? null : new MemoryStream(data), data == null ? 404 : 200, "Icon", "Content-Type: image/png\r\nCache-Control: private, max-age=3600");
         }
         catch { }
-        finally { iconSlots.Release(); if (!IsDisposed) def.Complete(); }
+        finally { pendingIcons.Remove(id); if (!IsDisposed) def.Complete(); }
     }
     async Task Scan()
     {
@@ -124,6 +126,10 @@ class Home : Form
             Toast("アプリを取得できませんでした。ライブラリから再読み込みしてください。");
         }
         finally { busy = false; }
+    }
+    void PowerChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (!IsDisposed && IsHandleCreated) BeginInvoke(() => Post(new { type = "powerChanged" }));
     }
     void FullScreen()
     {
@@ -158,7 +164,7 @@ class Home : Form
                 case "start":
                     if (!ids.Contains(id) || !await Desktop.Shell(() => Desktop.Start(id))) Toast("アプリを起動できませんでした");
                     break;
-                case "open": if (Desktop.Links.TryGetValue(id, out var link)) Desktop.Open(link); break;
+                case "open": if (Desktop.Links.TryGetValue(id, out var link)) await Desktop.Shell(() => Desktop.Open(id, link)); break;
                 case "media": Desktop.Media(id); break;
                 case "full": FullScreen(); break;
                 case "minimize": WindowState = FormWindowState.Minimized; break;
@@ -175,6 +181,16 @@ class Home : Form
                         img.Save(stream, ImageFormat.Jpeg);
                         Post(new { type = "picture", id, src = "data:image/jpeg;base64," + Convert.ToBase64String(stream.ToArray()) });
                     }
+                    break;
+                case "outputs":
+                case "output":
+                    await hardware.WaitAsync();
+                    try
+                    {
+                        Post(await Task.Run(() => SoundOutput.Query(op == "output" ? id : null)));
+                        if (op == "output") Post(await Task.Run(() => Desktop.State()));
+                    }
+                    finally { hardware.Release(); }
                     break;
                 case "state":
                 case "volume":

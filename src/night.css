@@ -1,0 +1,133 @@
+.cc-head .night-toggle {
+  margin-right: auto;
+  margin-left: 12px;
+}
+.cc-head .night-toggle[aria-pressed='true'] {
+  color: #181925;
+  background: #f5f5ff;
+}
+.wall {
+  transition: filter 0.36s;
+}
+.night .wall {
+  filter: brightness(0.55) saturate(1.15);
+}
+.night .wall1 {
+  filter: hue-rotate(-64deg) brightness(0.51);
+}
+.night .wall2 {
+  filter: hue-rotate(106deg) brightness(0.5);
+}
+.night .wall3 {
+  filter: brightness(0.29) hue-rotate(7deg);
+}
+.night .wall4 {
+  filter: brightness(0.5);
+}
+.night .dock {
+  --lg-glass: #0c102b94;
+  --lg-edge: #fff7;
+}
+.night .dots {
+  --lg-glass: #0406177a;
+}
+.night .veil {
+  background: #01041565;
+}
+.night .center > .lg-glass {
+  --lg-glass: #0e1020a8;
+}
+.night .art:not(.ice) {
+  color: var(--hue);
+  background: linear-gradient(165deg, #393942, #101016) !important;
+  box-shadow:
+    0 3px 8px #0303156b,
+    0 1px 2px #03041255;
+}
+.night .art:not(.ice):after,
+.night .widget:after {
+  background: linear-gradient(150deg, #ffffff0e, transparent 55%);
+  box-shadow:
+    inset 0 1.5px 1px #ffffff4f,
+    inset 0 -1px 1px #ffffff29,
+    inset -1px 0 3px #ffffff12;
+}
+.night .art:not(.ice).library {
+  background: linear-gradient(165deg, #e0e1ff38, #f6f7ff19) !important;
+}
+.night .art:not(.ice).photos rect {
+  mix-blend-mode: screen !important;
+}
+.night .art:not(.ice).camera path {
+  fill: #dddfe8;
+}
+.night .art:not(.ice).camera circle:first-of-type {
+  stroke: #777985;
+}
+.night .art:not(.ice).camera circle:nth-of-type(2) {
+  fill: #ff9704;
+}
+.night .art:not(.ice).music path {
+  fill: #ff496a;
+}
+.night .art:not(.ice).mail rect {
+  fill: #55adff;
+}
+.night .art:not(.ice).mail path {
+  stroke: #162433;
+}
+.night .art:not(.ice).terminal {
+  color: #c6dfff;
+}
+.night .art:not(.ice).snip {
+  color: #ff6899;
+}
+.night .art:not(.ice).clock .dial circle:first-child,
+.night .w-clock .dial circle:first-child {
+  fill: #18181a;
+}
+.night .dial text {
+  fill: #fff;
+}
+.night .dial path[stroke='#19191d'],
+.night .dial path[stroke='#111'] {
+  stroke: white;
+}
+.night .ice .dial text {
+  fill: #111;
+}
+.night .ice .dial path[stroke='#19191d'],
+.night .ice .dial path[stroke='#111'] {
+  stroke: #111;
+}
+.night .w-calendar,
+.night .calendar-big,
+.night .w-notes {
+  background: linear-gradient(155deg, #323239, #151519);
+  color: white;
+}
+.night .month b,
+.night .month span:nth-child(7n),
+.night .month span:nth-child(7n + 1) {
+  color: #b3b3bc;
+}
+.night .month span.today {
+  color: white;
+}
+.night .w-notes b {
+  color: #ffdb54;
+  background: #39352b;
+}
+.night .w-weather {
+  background: linear-gradient(145deg, #1d396f, #11172f);
+}
+.night .modal {
+  --lg-surface: #101119ee;
+}
+.night .art.custom:has(img:not(.loaded)):before {
+  color: #a5bbff;
+}
+.night .separator {
+  background: #02030c66;
+  box-shadow: 1px 0 1px #ffffff50;
+}

@@ -46,7 +46,7 @@ export function Widget({ kind, ctx }) {
     { 晴れ: Sun, くもり: Cloud, 雨: CloudRain, 雪: CloudSnow, 霧: CloudFog, 雷雨: CloudLightning }[
       weather?.sky
     ] || Cloud
-  const wd = new Date(date.toLocaleString('en-US', { timeZone: zone[1] }))
+  const wd = kind === 'world' ? new Date(date.toLocaleString('en-US', { timeZone: zone[1] })) : null
   const body = {
     clock: () => <Dial date={date} />,
     calendar: () => <Month date={date} />,

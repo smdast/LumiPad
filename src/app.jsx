@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Glass, Button, SearchField, SegmentedControl, Switch, Modal, Stepper, Spinner } from 'glisse'
+import { Glass, Button, Slider, Switch, Modal, Stepper, Spinner } from 'glisse'
 import {
   Plus,
   Minus,
@@ -11,23 +11,21 @@ import {
   Wifi,
   WifiOff,
   Monitor,
-  RefreshCw,
+  Zap,
   SlidersHorizontal,
-  Ellipsis,
   Grid2X2,
   ImagePlus,
-  ArrowDownToLine,
-  X,
-  Pencil,
   Palette,
   PlugZap,
-  Globe,
 } from 'lucide-react'
 import { catalog, initial, pack, send, days, time, pad, widgetNames, cities, forecast } from './model'
 import { Art } from './art'
 import { Widget, Month, remaining } from './widgets'
+import { Library } from './library'
 import { Center } from './center'
 import './style.css'
+import './changes.css'
+import './night.css'
 const zones = [
   ['ニューヨーク', 'America/New_York'],
   ['ロンドン', 'Europe/London'],
@@ -63,7 +61,7 @@ function App() {
     [layout, save] = stored('layout', null),
     [page, go] = useState(0),
     [screen, show] = useState(''),
-    [query, search] = useState(''),
+    [focusLibrary, focusSearch] = useState(0),
     [edit, editing] = useState(false),
     [sys, status] = useState({}),
     [full, fullscreen] = useState(false),
@@ -79,26 +77,51 @@ function App() {
     [timer, setTimer] = stored('timer', { rest: 300 }),
     [city, setCity] = stored('city', ''),
     [weather, report] = stored('weather', null),
-    [large, bigger] = stored('large', false),
+    [grid, setGrid] = stored('grid', {
+      icon: localStorage.getItem('large') === 'true' ? 110 : 100,
+      dock: 100,
+      cols: 0,
+      rows: 0,
+    }),
     [labels, showLabels] = stored('labels', true),
     [reduce, motion] = stored('reduce', false),
     [wx, wxState] = useState(''),
+    [dark, setDark] = stored('night', false),
     [clear, setClear] = stored('clear', false)
   const [dims, resize] = useState([innerWidth, innerHeight]),
     [drag, move] = useState(null)
   const gesture = useRef(null),
     clickBlock = useRef(0),
     wheel = useRef(0),
-    input = useRef(null),
+    strip = useRef(null),
     reset = useRef(0)
   const [width, height] = dims,
-    cols = width / height < 0.9 ? 4 : width < 790 ? 5 : 6,
-    rows = cols == 4 ? 6 : 4
-  const apps = useMemo(() => catalog(list || cached), [list, cached])
+    autoCols = width / height < 0.9 ? 4 : width < 790 ? 5 : 6,
+    autoRows = autoCols === 4 ? 6 : 4,
+    cols = grid.cols || autoCols,
+    rows = grid.rows || autoRows
+  const source = list || cached
+  const apps = useMemo(() => catalog(source), [source])
   const map = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps])
   const { home, dock, recent } = layout || { home: [], dock: [], recent: [] }
   const pages = useMemo(() => pack(home, cols, rows), [home, cols, rows])
-  const current = Math.min(page, pages.length - 1)
+  const inLibrary = page === 'library'
+  const current = inLibrary ? pages.length : Math.min(page, pages.length - 1)
+  const [libraryReady, prepare] = useState(false)
+  useEffect(() => {
+    if (inLibrary) {
+      prepare(true)
+      return
+    }
+    const timeout = setTimeout(() => prepare(false), 530)
+    return () => clearTimeout(timeout)
+  }, [inLibrary])
+  function toLibrary(focus = false) {
+    editing(false)
+    go('library')
+    focusSearch(focus ? Date.now() : 0)
+  }
+  const back = () => go(pages.length - 1)
   const ctx = { date, sys, photo, note, timer, zone, city, weather }
   const alert = (t) => {
     notify(t)
@@ -106,8 +129,12 @@ function App() {
     reset.current = setTimeout(() => notify(''), 2600)
   }
   function panel(target) {
+    if (target === 'apps') {
+      show('')
+      toLibrary(true)
+      return
+    }
     show(target)
-    search('')
     month(0)
     if (target === 'center') send('state', 'refresh')
   }
@@ -115,20 +142,25 @@ function App() {
     panel('')
   }
   const title = {
-    apps: 'アプリライブラリ',
     widgets: 'ウィジェットを追加',
     options: 'ホーム画面をカスタマイズ',
     reset: 'ホーム画面をリセット',
     ...widgetNames,
   }[screen]
-  const changePage = (d) => go(Math.max(0, Math.min(pages.length - 1, current + d)))
+  const changePage = (d) => {
+    if (current + d >= pages.length) {
+      if (!edit && !inLibrary) toLibrary()
+    } else go(Math.max(0, current + d))
+  }
   useEffect(() => {
     const handler = ({ data: m }) => {
       if (m.type === 'apps') {
         setList(m.list)
         load(false)
       }
-      if (m.type === 'state') status(m)
+      if (m.type === 'powerChanged') send('state')
+      if (m.type === 'state')
+        status((prev) => (Object.keys(m).every((k) => m[k] === prev[k]) ? prev : m))
       if (m.type === 'full') fullscreen(m.full)
       if (m.type === 'toast') alert(m.message)
       if (m.type === 'picture') {
@@ -140,8 +172,16 @@ function App() {
     }
     const res = () => resize([innerWidth, innerHeight]),
       quota = () => alert('保存容量が不足しています')
-    const t = setInterval(() => tick(new Date()), 1000),
-      p = setInterval(() => send('state'), 12000)
+    const p = setInterval(() => {
+      if (!document.hidden) send('state')
+    }, 15000)
+    const resume = () => {
+      if (!document.hidden) {
+        tick(new Date())
+        send('state')
+      }
+    }
+    document.addEventListener('visibilitychange', resume)
     window.chrome?.webview?.addEventListener('message', handler)
     window.addEventListener('resize', res)
     window.addEventListener('quota', quota)
@@ -152,7 +192,7 @@ function App() {
       load(false)
     }
     return () => {
-      clearInterval(t)
+      document.removeEventListener('visibilitychange', resume)
       clearInterval(p)
       window.removeEventListener('resize', res)
       window.removeEventListener('quota', quota)
@@ -163,8 +203,28 @@ function App() {
     if (list && !layout) save(initial(apps))
   }, [list])
   useEffect(() => {
-    if (list?.length && layout) cache(list.filter((a) => [...home, ...dock, ...recent].includes(a.id)))
+    if (list?.length && layout) {
+      const pins = new Set([...home, ...dock, ...recent])
+      const next = list.filter((a) => pins.has(a.id))
+      if (JSON.stringify(next) !== JSON.stringify(cached)) cache(next)
+    }
   }, [list, layout])
+  useEffect(() => {
+    const interval = timer.end || screen === 'clock' ? 1000 : 60000
+    let tid
+    function schedule() {
+      tid = setTimeout(
+        () => {
+          tick(new Date())
+          schedule()
+        },
+        interval - (Date.now() % interval) + 10,
+      )
+    }
+    if (interval === 1000) tick(new Date())
+    schedule()
+    return () => clearTimeout(tid)
+  }, [timer.end, screen === 'clock'])
   useEffect(() => {
     if (timer.end && date >= timer.end) {
       setTimer({ rest: 0 })
@@ -195,7 +255,6 @@ function App() {
     }
   }, [city])
   useEffect(() => {
-    if (screen === 'apps') setTimeout(() => input.current?.focus(), 100)
     function key(e) {
       if (e.key === 'F11') {
         e.preventDefault()
@@ -208,9 +267,10 @@ function App() {
         else if (full) send('full')
         return
       }
-      if (screen || e.isComposing) return
+      if (screen || e.isComposing || e.target?.matches?.('input,textarea')) return
       if (e.ctrlKey && e.key === 'e') {
         e.preventDefault()
+        if (inLibrary) back()
         editing(!edit)
       }
       if (e.key === 'ArrowLeft') changePage(-1)
@@ -271,15 +331,17 @@ function App() {
       go(pack(next.home, cols, rows).findIndex((p) => p.some((t) => t.id === id)))
       if (id.startsWith('@')) close()
     }
-    if (remove) go(Math.min(current, pack(next.home, cols, rows).length - 1))
+    if (remove && !inLibrary) go(Math.min(current, pack(next.home, cols, rows).length - 1))
+    if (inLibrary)
+      alert((target === 'dock' ? 'Dock' : 'ホーム画面') + (remove ? 'から外しました' : 'に追加しました'))
   }
   function begin(e, id, area) {
-    if (e.button !== 0 || screen) return
+    if (e.button !== 0 || screen || !e.isPrimary || gesture.current) return
     let el = e.currentTarget
-    let g = { x: e.clientX, y: e.clientY, id, area, el, drag: edit && !!id }
+    let g = { x: e.clientX, y: e.clientY, id, area, el, pointer: e.pointerId, drag: edit && !!id }
     gesture.current = g
     ;(e.target.closest('button') || el).setPointerCapture(e.pointerId)
-    if (!edit)
+    if (!edit && area !== 'corner' && !inLibrary)
       g.long = setTimeout(() => {
         editing(true)
         g.drag = !!id
@@ -288,7 +350,7 @@ function App() {
   }
   function moving(e) {
     const g = gesture.current
-    if (!g) return
+    if (!g || g.pointer !== e.pointerId) return
     const x = e.clientX - g.x,
       y = e.clientY - g.y
     if (Math.abs(x) + Math.abs(y) > 7) {
@@ -314,18 +376,15 @@ function App() {
       }
       move({ id: g.id, area: g.area, x, y, over: g.over })
     } else if (g.moved && !g.drag && Math.abs(x) > Math.abs(y))
-      document.documentElement.style.setProperty(
-        '--pull',
-        Math.max(-160, Math.min(160, x * 0.52)) + 'px',
-      )
+      strip.current?.style.setProperty('--pull', Math.max(-160, Math.min(160, x * 0.52)) + 'px')
   }
   function end(e, cancel = false) {
     const g = gesture.current
-    if (!g) return
+    if (!g || g.pointer !== e.pointerId) return
     clearTimeout(g.long)
     gesture.current = null
     move(null)
-    document.documentElement.style.setProperty('--pull', '0px')
+    strip.current?.style.setProperty('--pull', '0px')
     if (cancel || !g.moved) return
     clickBlock.current = Date.now() + 240
     if (g.drag) {
@@ -344,6 +403,10 @@ function App() {
     }
     let x = e.clientX - g.x,
       y = e.clientY - g.y
+    if (g.area === 'corner' && y > 40 && y > Math.abs(x)) {
+      panel('center')
+      return
+    }
     if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 44) changePage(x < 0 ? 1 : -1)
     else if (y > 55 && !edit) panel(g.x > width * 0.75 && g.y < 100 ? 'center' : 'apps')
   }
@@ -416,25 +479,25 @@ function App() {
       </div>
     )
   }
-  let filtered = apps.filter((a) =>
-    (a.name + ' ' + (a.label || '')).toLowerCase().includes(query.trim().toLowerCase()),
-  )
   const dockRecent = edit
     ? []
     : recent.filter((x) => map.has(x) && !dock.includes(x)).slice(0, Math.min(2, 9 - dock.length))
-  const size =
-    Math.min(width / (cols * 1.87), (height - 104) / (rows * 1.77 + 1.5), 104) * (large ? 1.12 : 1)
-  const ds = Math.min(size * 0.98, (width - 68) / (dock.length + dockRecent.length + 1) / 1.28)
-  const wd = Math.max(
-    85,
-    Math.min((width / cols) * 1.58, ((height - 94 - ds * 1.42) / rows) * 1.68, 295),
+  const base = Math.min(width / (autoCols * 1.87), (height - 104) / (autoRows * 1.77 + 1.5), 104)
+  const ds = Math.min(
+    (base * 0.98 * grid.dock) / 100,
+    (width - 68) / (dock.length + dockRecent.length + 1) / 1.28,
+    height * 0.16,
   )
+  const cellH = (height - (height <= 620 ? 75 : 104) - ds * 1.38 - height * 0.026) / rows
+  const cellW = (width * 0.89) / cols
+  const size = Math.max(14, Math.min((base * grid.icon) / 100, cellW * 0.83, cellH - (labels ? 24 : 6)))
+  const wd = Math.min(cellW * 1.78, cellH * 1.72, cellH * 2 - (labels ? 25 : 6), 295)
   const background = wall === 4 && custom ? custom : '/flow.jpg'
   return (
     <main
       tabIndex={-1}
       autoFocus
-      className={reduce ? 'quiet' : ''}
+      className={(reduce ? 'quiet ' : '') + (dark ? 'night' : '')}
       style={{
         '--size': size + 'px',
         '--ds': ds + 'px',
@@ -443,7 +506,7 @@ function App() {
         '--rows': rows,
       }}
       onContextMenu={(e) => {
-        if (!screen) {
+        if (!screen && !inLibrary) {
           e.preventDefault()
           editing(true)
         }
@@ -475,6 +538,22 @@ function App() {
         </div>
       )}
       <div
+        onPointerDownCapture={(e) => {
+          if (
+            e.clientX >= width * 0.72 &&
+            e.clientY < Math.max(66, height * 0.105) &&
+            !e.target.closest('nav,input')
+          ) {
+            begin(e, null, 'corner')
+            e.stopPropagation()
+          }
+        }}
+        onClickCapture={(e) => {
+          if (e.detail && Date.now() < clickBlock.current) {
+            e.stopPropagation()
+            e.preventDefault()
+          }
+        }}
         style={{ visibility: layout ? 'visible' : 'hidden' }}
         className={'home ' + (screen ? 'behind ' : '') + (edit ? 'editing ' : '')}
       >
@@ -493,8 +572,12 @@ function App() {
             {sys.battery != null ? (
               <>
                 {sys.battery}%
-                <i>
+                <i
+                  className={sys.charging ? 'charging' : ''}
+                  title={sys.charging ? '充電中' : sys.plugged ? '電源に接続' : 'バッテリー駆動'}
+                >
                   <b style={{ width: sys.battery + '%' }} />
+                  {sys.charging && <Zap fill="currentColor" />}
                 </i>
               </>
             ) : (
@@ -526,18 +609,39 @@ function App() {
         >
           <div
             className="strip"
+            ref={strip}
             style={{ transform: 'translate3d(calc(' + -current * 100 + '% + var(--pull,0px)),0,0)' }}
           >
             {pages.map((p, i) => (
               <div key={i} className="page" inert={i !== current && !drag ? true : undefined}>
-                {p.map(({ x, y, size, id }) =>
-                  tile(id, 'home', {
-                    gridColumn: x + 1 + ' / span ' + size,
-                    gridRow: y + 1 + ' / span ' + size,
-                  }),
-                )}
+                {(Math.abs(current - i) <= 1 || (drag?.id && p.some((t) => t.id === drag.id))) &&
+                  p.map(({ x, y, size, id }) =>
+                    tile(id, 'home', {
+                      gridColumn: x + 1 + ' / span ' + size,
+                      gridRow: y + 1 + ' / span ' + size,
+                    }),
+                  )}
               </div>
             ))}
+            {(inLibrary || libraryReady) && (
+              <Library
+                apps={apps}
+                home={home}
+                dock={dock}
+                toggle={toggle}
+                launch={launch}
+                back={back}
+                active={inLibrary && !screen}
+                focus={focusLibrary}
+                scale={grid.icon}
+                clear={clear}
+                loading={loading}
+                reload={() => {
+                  load(true)
+                  send('scan')
+                }}
+              />
+            )}
           </div>
         </section>
         <div className="pager">
@@ -546,7 +650,10 @@ function App() {
               aria-label="ホーム画面を編集"
               size="sm"
               icon={<Plus />}
-              onClick={() => editing(true)}
+              onClick={() => {
+                if (inLibrary) back()
+                editing(true)
+              }}
             />
           )}
           <Glass className="dots" style={{ borderRadius: 50 }}>
@@ -560,6 +667,9 @@ function App() {
                 <i />
               </button>
             ))}
+            <button aria-label="ライブラリのページ" aria-current={inLibrary} onClick={() => toLibrary()}>
+              <Grid2X2 size={12} />
+            </button>
           </Glass>
           <Button aria-label="検索" icon={<Search />} size="sm" onClick={() => panel('apps')} />
         </div>
@@ -568,13 +678,15 @@ function App() {
             {dock.map((id) => tile(id, 'dock'))}
             {dock.length > 0 && <i className="separator" />}
             {dockRecent.map((id) => tile(id, 'recent'))}
-            <button className="library" aria-label="アプリライブラリ" onClick={() => panel('apps')}>
+            <button className="library" aria-label="アプリライブラリ" onClick={() => toLibrary()}>
               <Art app={{ art: 'library' }} date={date} />
             </button>
           </Glass>
         </footer>
       </div>
-      {screen === 'center' && <Center {...{ sys, full, close, panel, open, launchArt }} />}
+      {screen === 'center' && (
+        <Center {...{ sys, full, close, panel, open, launchArt, dark, setDark }} />
+      )}
       {title && (
         <Modal
           open
@@ -585,59 +697,6 @@ function App() {
             if (!o) close()
           }}
         >
-          {screen === 'apps' && (
-            <>
-              <div className="tools">
-                <SearchField
-                  ref={input}
-                  aria-label="アプリを検索"
-                  placeholder="アプリを検索"
-                  value={query}
-                  onValueChange={search}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && filtered.length)
-                      launch(filtered[0].id)
-                  }}
-                />
-                <Button
-                  aria-label="再読み込み"
-                  loading={loading}
-                  icon={<RefreshCw />}
-                  onClick={() => {
-                    load(true)
-                    send('scan')
-                  }}
-                />
-              </div>
-              <div className="labels">
-                <span>{filtered.length} 件</span>
-                <span>ホーム</span>
-                <span>Dock</span>
-              </div>
-              <div className="app-list">
-                {filtered.map((a) => (
-                  <div key={a.id} className="app-row">
-                    <button className="app-name" onClick={() => launch(a.id)}>
-                      <Art app={a} date={date} />
-                      <span>{a.name}</span>
-                    </button>
-                    {['home', 'dock'].map((t) => (
-                      <button
-                        key={t}
-                        aria-label={a.name + (t === 'dock' ? ' Dock' : ' ホーム')}
-                        aria-pressed={layout?.[t].includes(a.id)}
-                        disabled={!layout}
-                        onClick={() => toggle(a.id, t)}
-                      >
-                        {layout?.[t].includes(a.id) ? <Check /> : <Plus />}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-                {!filtered.length && <p>該当するアプリがありません</p>}
-              </div>
-            </>
-          )}
           {screen === 'widgets' && (
             <div className="gallery">
               {Object.entries(widgetNames).map(([kind, name]) => (
@@ -653,6 +712,50 @@ function App() {
           )}
           {screen === 'options' && (
             <div className="options">
+              <div className="theme-option">
+                ダークモード
+                <Switch aria-label="ダークモード" checked={dark} onCheckedChange={setDark} />
+              </div>
+              <strong>アイコンと配置</strong>
+              {[
+                ['icon', 'アイコンの大きさ'],
+                ['dock', 'Dock の大きさ'],
+              ].map(([key, label]) => (
+                <div className="scale-option" key={key}>
+                  <span>{label}</span>
+                  <Slider
+                    aria-label={label}
+                    min={60}
+                    max={140}
+                    step={5}
+                    value={grid[key]}
+                    onValueChange={(v) => setGrid({ ...grid, [key]: v })}
+                  />
+                  <output>{grid[key]}%</output>
+                </div>
+              ))}
+              {[
+                ['cols', '列数', 4, 10, cols],
+                ['rows', '行数', 3, 7, rows],
+              ].map(([key, label, min, max, value]) => (
+                <div className="grid-option" key={key}>
+                  <span>{label}</span>
+                  <output>{grid[key] ? value : '自動（' + value + '）'}</output>
+                  <Stepper
+                    aria-label={label}
+                    min={min}
+                    max={max}
+                    value={value}
+                    onValueChange={(v) => setGrid({ ...grid, [key]: v })}
+                  />
+                </div>
+              ))}
+              <small>画面に収まる範囲で大きさを調整します。</small>
+              <div>
+                <Button onClick={() => setGrid({ cols: 0, rows: 0, icon: 100, dock: 100 })}>
+                  大きさと配置を自動に戻す
+                </Button>
+              </div>
               <strong>壁紙</strong>
               <div className="swatches">
                 {wallpapers.map((w, i) => (
@@ -678,7 +781,7 @@ function App() {
               )}
               {[
                 [clear, setClear, 'クリアアイコン'],
-                [large, bigger, 'アイコンを大きく表示'],
+
                 [labels, showLabels, '名前を表示'],
                 [reduce, motion, '動きを減らす'],
               ].map(([v, fn, l]) => (

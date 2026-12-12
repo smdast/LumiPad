@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Glass } from 'glisse'
 import {
   Settings,
@@ -59,7 +59,22 @@ const colors = {
   custom: ['#fff', '#e9e9f1', AppWindow],
   library: ['#f4f6ff69', '#dde7ff38', PanelTop],
 }
-export function Dial({ date }) {
+export function Dial() {
+  const [date, setDate] = useState(() => new Date())
+  useEffect(() => {
+    let timeout
+    const update = () => {
+      if (!document.hidden) setDate(new Date())
+      clearTimeout(timeout)
+      timeout = setTimeout(update, 1010 - (Date.now() % 1000))
+    }
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
   let h = date.getHours(),
     m = date.getMinutes(),
     s = date.getSeconds()
@@ -274,6 +289,8 @@ function Drawing({ k, date, app }) {
           alt=""
           draggable={false}
           loading="lazy"
+          decoding="async"
+          onLoad={(e) => e.currentTarget.classList.add('loaded')}
           src={'/icon/' + encodeURIComponent(app.id)}
           onError={() => fail(true)}
         />
@@ -284,19 +301,32 @@ function Drawing({ k, date, app }) {
       return <C className="lineart" strokeWidth={1.95} />
   }
 }
-export function Art({ app, date, clear = false, pending = false }) {
-  let k = app.art || 'custom',
-    [a, b] = colors[k] || colors.custom
-  let inner = pending && k === 'custom' ? <b>{app.name[0]}</b> : <Drawing k={k} app={app} date={date} />
-  if (clear)
+export const Art = memo(
+  function Art({ app, date, clear = false, pending = false }) {
+    let k = app.art || 'custom',
+      [a, b] = colors[k] || colors.custom
+    let inner =
+      pending && k === 'custom' ? <b>{app.name[0]}</b> : <Drawing k={k} app={app} date={date} />
+    if (clear)
+      return (
+        <Glass className={'art ice ' + k} style={{ borderRadius: '23.5%' }}>
+          {inner}
+        </Glass>
+      )
     return (
-      <Glass className={'art ice ' + k} style={{ borderRadius: '23.5%' }}>
+      <span
+        data-first={app.name?.[0]}
+        className={'art ' + k}
+        style={{ '--hue': a, background: 'linear-gradient(165deg,' + a + ',' + b + ')' }}
+      >
         {inner}
-      </Glass>
+      </span>
     )
-  return (
-    <span className={'art ' + k} style={{ background: 'linear-gradient(165deg,' + a + ',' + b + ')' }}>
-      {inner}
-    </span>
-  )
-}
+  },
+  (a, b) =>
+    a.app.id === b.app.id &&
+    a.app.art === b.app.art &&
+    a.app.name === b.app.name &&
+    a.clear === b.clear &&
+    a.pending === b.pending,
+)
