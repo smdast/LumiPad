@@ -186,7 +186,8 @@ input {
   margin: auto;
   opacity: 0;
 }
-#control:checked ~ .tablet img + img {
+#night:checked ~ .tablet img:nth-child(2),
+#control:checked ~ .tablet img:nth-child(3) {
   opacity: 1;
 }
 figcaption {
@@ -208,6 +209,7 @@ label {
   padding: 6px 17px;
 }
 #home:checked ~ figcaption label:first-child,
+#night:checked ~ figcaption label:nth-child(2),
 #control:checked ~ figcaption label:last-child {
   background: white;
   color: #15223d;
@@ -354,7 +356,7 @@ footer span {
     display: none;
   }
   label {
-    padding: 6px 11px;
+    padding: 6px 9px;
   }
   figcaption {
     font-size: 12px;
