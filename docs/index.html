@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LumiPad — Windows 用ホーム画面ランチャー</title>
+<meta name="description" content="Windows に、アプリとウィジェットが並ぶ全画面のホームを。LumiPad の画面と使い方を確認して、Windows x64 版をダウンロード。">
+<meta name="theme-color" content="#f5f8ff">
+<meta property="og:image" content="https://smdast.github.io/LumiPad/home.png">
+<link rel="icon" href="lumi.ico">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="wrap">
+<a class="brand" href="./"><img src="lumi.ico" alt="" width="38" height="38">LumiPad</a>
+<nav>
+<a href="#start">使い方</a>
+<a class="github" href="https://github.com/smdast/LumiPad">GitHub <svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</nav>
+</header>
+<main>
+<div class="hero wrap">
+<section>
+<div class="tag"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>Windows 10 / 11</div>
+<h1>いつものアプリを、<br><span>ひとつのホームに。</span></h1>
+<p>よく使うアプリは Dock に。時計やメモは、すぐ目に入る場所に。LumiPad は Windows で使える全画面ランチャーです。</p>
+<a class="download" href="https://github.com/smdast/LumiPad/releases/latest/download/LumiPad-win-x64.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>Windows 版をダウンロード</a>
+<div class="meta">x64　·　ZIP 68 MB　·　<a href="https://github.com/smdast/LumiPad/releases/tag/v1.0.0">v1.0.0</a></div>
+</section>
+<figure>
+<input id="home" type="radio" name="view" checked aria-label="ホーム画面">
+<input id="control" type="radio" name="view" aria-label="コントロールセンター">
+<div class="tablet">
+<img src="home.png" width="1920" height="1080" alt="時計やカレンダー、アプリが並ぶホーム画面" fetchpriority="high">
+<img src="center.png" width="1920" height="1080" alt="コントロールセンターの音量と明るさの操作パネル">
+</div>
+<figcaption><label for="home">ホーム画面</label><label for="control">コントロールセンター</label></figcaption>
+</figure>
+</div>
+<section class="wrap steps" id="start">
+<h2>はじめての LumiPad</h2>
+<ol>
+<li><h3>展開して起動</h3><p>ZIP を展開し、<b>LumiPad.exe</b> を開くと全画面で起動します。<kbd>F11</kbd> でウィンドウ表示に切り替えられます。</p></li>
+<li><h3>アプリを追加</h3><p>Dock 右端のライブラリ、または <kbd>Ctrl</kbd> + <kbd>K</kbd> でアプリを検索。ホームや Dock の「＋」を押して追加します。</p></li>
+<li><h3>自分好みに並べる</h3><p>ホームを長押し、または右クリック。アイコンをドラッグして、9種類のウィジェットから好きなものを選べます。</p></li>
+</ol>
+<details><summary>動作環境とファイルの確認</summary>
+<p>Windows x64 と <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 ランタイム</a> が必要です。.NET は同梱しています。コード署名がないため、Windows で発行元を確認できない場合があります。</p>
+<p>v1.0.0 の ZIP の SHA-256</p><code>c2f1eb51916c0ed31405c64ce3693b07eaa9964d1f11f671a58cc0a65f73139e</code>
+</details>
+<details><summary>Windows と連携できる機能</summary><p>Windows のアプリ一覧に登録された項目を自動取得します。右上から開くコントロールセンターでは音量、メディア再生、対応画面の明るさを操作できます。Wi-Fi、Bluetooth、機内モード、集中モードは Windows 設定が開きます。</p></details>
+<details><summary>データの保存と天気の取得</summary><p>配置やメモ、写真はこの PC に保存されます。天気は都市を選択すると、その都市の座標を使い <a href="https://open-meteo.com/">Open-Meteo</a> から取得します。詳しくは <a href="https://github.com/smdast/LumiPad#保存と通信">README</a> をご覧ください。</p></details>
+</section>
+</main>
+<footer class="wrap"><span>LumiPad</span><a href="https://github.com/smdast/LumiPad/releases">リリース履歴</a><a href="https://github.com/smdast/LumiPad/issues">不具合を報告</a></footer>
+</body>
+</html>

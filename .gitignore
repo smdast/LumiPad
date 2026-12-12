@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+node_modules/
+www/app.js
+www/app.css
+.vs/
+*.user
+*.zip
+*.exe
+check/
+
