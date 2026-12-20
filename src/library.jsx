@@ -6,6 +6,7 @@ import { Art } from './art'
 // Only mount rows in and immediately around the visible area.
 export function Library({
   apps,
+  onSwipeStart,
   home,
   dock,
   launch,
@@ -92,6 +93,7 @@ export function Library({
   function begin(e) {
     if (e.button !== 0 || !e.isPrimary) return
     cancel()
+    onSwipeStart(e)
     const target = e.target.closest('[data-index]')
     const g = { x: e.clientX, y: e.clientY, id: e.pointerId, target }
     hold.current = g
@@ -116,8 +118,6 @@ export function Library({
     if (!g || g.id !== e.pointerId) return
     cancel()
     if (g.long || g.moved) block.current = Date.now() + 380
-    const dx = e.clientX - g.x
-    if (!g.long && dx > 50 && dx > Math.abs(e.clientY - g.y) * 1.3) back()
   }
   const a = menu?.app
   const first = start * columns

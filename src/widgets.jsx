@@ -12,6 +12,7 @@ import {
   HardDrive,
   MapPin,
 } from 'lucide-react'
+import { Glass } from 'glisse'
 import { Dial, SunCloud } from './art'
 import { days, pad, time } from './model'
 export function Month({ date, offset = 0 }) {
@@ -119,5 +120,11 @@ export function Widget({ kind, ctx }) {
       </>
     ),
   }
+  if (ctx.clear)
+    return (
+      <Glass className={'widget glass-widget w-' + kind} style={{ borderRadius: '18%' }}>
+        {body[kind]?.()}
+      </Glass>
+    )
   return <div className={'widget w-' + kind}>{body[kind]?.()}</div>
 }

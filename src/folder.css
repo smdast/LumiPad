@@ -1,0 +1,208 @@
+main .folder-back {
+  filter: blur(17px);
+  pointer-events: none;
+}
+main .menu-back {
+  filter: blur(6px);
+}
+.folder-shade {
+  --side: min(88vw, 68vh, 564px);
+  --mini: min(calc(var(--side) * 0.176), var(--size));
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  background: rgb(12 16 38 / 0.16);
+  animation: fade 0.2s;
+}
+.folder-stage {
+  position: relative;
+  width: var(--side);
+  height: var(--side);
+  margin-top: min(50px, 6vh);
+}
+main .folder-card {
+  width: 100%;
+  height: 100%;
+  --lg-glass: rgb(220 232 255 / calc(0.095 + 0.45 * var(--glass-left)));
+  --lg-edge: #ffffff94;
+  --lg-blur: calc(8px + 30px * var(--glass-left));
+  box-shadow:
+    0 22px 70px #15133340,
+    inset 0 1px 1px #fff9,
+    inset 0 -1px 1px #fff4;
+}
+main.night .folder-card {
+  --lg-glass: rgb(10 16 40 / calc(0.18 + 0.67 * var(--glass-left)));
+}
+.folder-title {
+  position: absolute;
+  bottom: calc(100% + 3vh);
+  width: 100%;
+  left: 0;
+  color: white;
+  padding: 4px 14px;
+  line-height: 1.4;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-shadow: 0 2px 14px #08091b42;
+  font-size: clamp(20px, 4.5vh, 42px);
+  font-weight: 600;
+  border-radius: 100px;
+}
+input.folder-title,
+.sorting .folder-title {
+  background: #0002;
+  border: 0;
+  outline: none;
+}
+input.folder-title {
+  user-select: text;
+  box-shadow: 0 0 0 1px #fffb;
+}
+.folder-tools {
+  position: absolute;
+  right: 2vw;
+  top: 2vh;
+  display: flex;
+  gap: 12px;
+  z-index: 2;
+}
+.folder-viewport {
+  position: absolute;
+  inset: 5% 4% 8%;
+  overflow: hidden;
+}
+.folder-grid {
+  height: 100%;
+  position: relative;
+  will-change: transform;
+}
+.folder-grid button {
+  display: flex;
+  position: absolute;
+  left: 0;
+  top: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 33.33333%;
+  height: 33.33333%;
+  gap: 6px;
+  transition: transform 0.26s var(--ease);
+  border-radius: 22%;
+}
+.folder-grid button:focus-visible {
+  outline-offset: -4px;
+}
+.folder-grid .art,
+.member-ghost .art {
+  width: var(--mini);
+  height: var(--mini);
+  flex: none;
+}
+.folder-grid button:active .art {
+  scale: 0.93;
+}
+.folder-grid .member-label {
+  font-size: clamp(10px, 1.64vh, 15px);
+  max-width: 94%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-shadow: 0 1px 5px #08091b96;
+}
+.sorting .folder-grid .art {
+  animation: jiggle 0.24s infinite alternate;
+  cursor: grab;
+}
+.sorting .folder-grid button:nth-child(even) .art {
+  animation-delay: -0.22s;
+}
+.folder-grid .member-hole .art {
+  visibility: hidden;
+}
+.folder-grid .member-hole:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--mini);
+  height: var(--mini);
+  border: 2px dashed #fffc;
+  border-radius: 24%;
+  transform: translate(-50%, -50%);
+}
+.member-hole .member-label {
+  display: none;
+}
+.member-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%) scale(1.1);
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px #10122155);
+}
+.folder-pages {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  display: flex;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.folder-pages button {
+  padding: 10px 6px;
+}
+.folder-pages i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff65;
+}
+.folder-pages button[aria-current='true'] i {
+  background: white;
+}
+main .folder-menu {
+  position: absolute;
+  width: 230px;
+  --lg-glass: rgb(22 28 50 / calc(0.58 + 0.4 * var(--glass-left)));
+  padding: 6px;
+  animation: open 0.22s var(--ease);
+}
+.folder-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  width: 100%;
+  font-size: 15px;
+  border-radius: 16px;
+}
+.folder-menu button:hover,
+.folder-menu button:focus-visible {
+  background: #fff2;
+}
+.folder-menu svg {
+  width: 19px;
+  height: 19px;
+}
+@media (max-height: 600px) {
+  .folder-tools {
+    top: 5px;
+  }
+  .folder-grid button {
+    gap: 1px;
+  }
+  .folder-pages button {
+    padding: 4px;
+  }
+}

@@ -25,7 +25,7 @@ export function dropSlots(order, id, cols, rows) {
 }
 
 export function beginPreview(g, stage, order, cols, rows, page, labels) {
-  const rect = g.el.parentElement.getBoundingClientRect()
+  const rect = g.pickup || g.el.parentElement.getBoundingClientRect()
   g.left = rect.left
   g.top = rect.top
   g.from = order.indexOf(g.id)

@@ -88,7 +88,7 @@ function Round({ icon: C, onClick, label, active }) {
     </Glass>
   )
 }
-export function Center({ sys, full, close, panel, open, launchArt, dark, setDark }) {
+export function Center({ sys, full, close, panel, open, launchArt, dark, setDark, control }) {
   const link = (id) => () => open(id)
   const [devices, pick] = useState(false),
     [data, update] = useState({ outputs: [] }),
@@ -120,23 +120,18 @@ export function Center({ sys, full, close, panel, open, launchArt, dark, setDark
     const g = swipe.current
     if (!g || g.id !== e.pointerId) return
     const dy = g.y - e.clientY
-    if (dy > 10 && dy > Math.abs(g.x - e.clientX)) {
+    if (!block.current && Math.abs(dy) > 5 && Math.abs(dy) > Math.abs(g.x - e.clientX)) {
       block.current = true
-      if (!e.currentTarget.hasPointerCapture(g.id)) e.currentTarget.setPointerCapture(g.id)
+      g.start = control.grab()
+      e.currentTarget.setPointerCapture(e.pointerId)
     }
-    if (block.current) e.currentTarget.style.setProperty('--rise', Math.min(0, -dy * 0.58) + 'px')
+    if (block.current) control.track(g.start - dy)
   }
   function up(e) {
     const g = swipe.current
     if (!g || g.id !== e.pointerId) return
     swipe.current = null
-    const dy = g.y - e.clientY
-    if (e.type !== 'pointercancel' && dy > 43 && dy > Math.abs(g.x - e.clientX)) {
-      block.current = true
-      const node = e.currentTarget
-      node.classList.add('dismissing')
-      setTimeout(close, 150)
-    } else e.currentTarget.style.removeProperty('--rise')
+    if (block.current) control.finish(false, e.type === 'pointercancel')
   }
   return (
     <div

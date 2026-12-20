@@ -1,3 +1,7 @@
+import { FolderIcon, FolderEditor } from './folders'
+import { FolderView, FolderMenu } from './FolderView'
+import { writeFolder, groupOn, unpin, folderOf } from './groups'
+import { useControlSheet, usePages } from './useMotion'
 import { insertAt, beginPreview, closestSlot, capturePositions, animateReflow } from './reorder'
 import React, { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -15,6 +19,7 @@ import {
   Zap,
   SlidersHorizontal,
   Grid2X2,
+  FolderPlus,
   ImagePlus,
   Palette,
   PlugZap,
@@ -27,6 +32,8 @@ import { Center } from './center'
 import './style.css'
 import './changes.css'
 import './night.css'
+import './interaction.css'
+import './folder.css'
 const zones = [
   ['ニューヨーク', 'America/New_York'],
   ['ロンドン', 'Europe/London'],
@@ -61,6 +68,10 @@ function App() {
     [list, setList] = useState(null),
     [layout, save] = stored('layout', null),
     [page, go] = useState(0),
+    [menu, setMenu] = useState(null),
+    [folderKey, chooseFolder] = useState(null),
+    [merge, setMerge] = useState(null),
+    [glass, setGlass] = stored('glass', 65),
     [screen, show] = useState(''),
     [focusLibrary, focusSearch] = useState(0),
     [edit, editing] = useState(false),
@@ -95,6 +106,7 @@ function App() {
     clickBlock = useRef(0),
     wheel = useRef(0),
     strip = useRef(null),
+    root = useRef(null),
     reset = useRef(0)
   const [width, height] = dims,
     autoCols = width / height < 0.9 ? 4 : width < 790 ? 5 : 6,
@@ -105,6 +117,9 @@ function App() {
   const apps = useMemo(() => catalog(source), [source])
   const map = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps])
   const { home, dock, recent } = layout || { home: [], dock: [], recent: [] }
+  const folders = drag?.folders || layout?.folders || {}
+  const folder = folders[folderKey]
+  const members = Object.values(folders).flatMap((f) => f.items)
   const previewHome = drag?.area === 'home' ? drag.order : home
   const previewDock = drag?.area === 'dock' ? drag.order : dock
   const pages = useMemo(() => pack(previewHome, cols, rows), [previewHome, cols, rows])
@@ -122,31 +137,38 @@ function App() {
     if (floating.current && gesture.current?.translation)
       floating.current.style.transform = gesture.current.translation
   }, [drag, layout])
+  const endRef = useRef(end)
+  useLayoutEffect(() => {
+    endRef.current = end
+  })
   useEffect(() => {
     function cancel() {
-      if (gesture.current) end({ pointerId: gesture.current.pointer }, true)
+      if (gesture.current) endRef.current({ pointerId: gesture.current.pointer }, true)
     }
     window.addEventListener('blur', cancel)
     return () => window.removeEventListener('blur', cancel)
   }, [])
   const inLibrary = page === 'library'
   const current = inLibrary ? pages.length : Math.min(page, pages.length - 1)
+  const pageMotion = usePages(strip, width, current, pages.length, reduce, go, toLibrary, edit)
+  const control = useControlSheet(root, screen, show, reduce, height)
   const [libraryReady, prepare] = useState(false)
+  const [pullingLibrary, pulling] = useState(false)
   useEffect(() => {
-    if (inLibrary) {
+    if (inLibrary || pullingLibrary) {
       prepare(true)
       return
     }
     const timeout = setTimeout(() => prepare(false), 530)
     return () => clearTimeout(timeout)
-  }, [inLibrary])
+  }, [inLibrary, pullingLibrary])
   function toLibrary(focus = false) {
     editing(false)
     go('library')
     focusSearch(focus ? Date.now() : 0)
   }
   const back = () => go(pages.length - 1)
-  const ctx = { date, sys, photo, note, timer, zone, city, weather }
+  const ctx = { clear, date, sys, photo, note, timer, zone, city, weather }
   const alert = (t) => {
     notify(t)
     clearTimeout(reset.current)
@@ -163,9 +185,25 @@ function App() {
     if (target === 'center') send('state', 'refresh')
   }
   function close() {
-    panel('')
+    if (screen === 'center') control.close()
+    else panel('')
+  }
+  function finishFolder(name, items) {
+    const id = folderKey || 'folder:' + crypto.randomUUID()
+    const updated = writeFolder(layout, id, name, items)
+    save(updated)
+    const target = items.length > 0 ? id : folder?.items[0]
+    go(
+      Math.max(
+        0,
+        pack(updated.home, cols, rows).findIndex((p) => p.some((t) => t.id === target)),
+      ),
+    )
+    show('')
+    editing(false)
   }
   const title = {
+    manage: folder ? 'フォルダを編集' : '新規フォルダ',
     widgets: 'ウィジェットを追加',
     options: 'ホーム画面をカスタマイズ',
     reset: 'ホーム画面をリセット',
@@ -228,7 +266,7 @@ function App() {
   }, [list])
   useEffect(() => {
     if (list?.length && layout) {
-      const pins = new Set([...home, ...dock, ...recent])
+      const pins = new Set([...home, ...dock, ...recent, ...members])
       const next = list.filter((a) => pins.has(a.id))
       if (JSON.stringify(next) !== JSON.stringify(cached)) cache(next)
     }
@@ -280,7 +318,7 @@ function App() {
   }, [city])
   useEffect(() => {
     function key(e) {
-      if (gesture.current?.preview) {
+      if (gesture.current?.preview || gesture.current?.axis) {
         if (e.key === 'Escape') end({ pointerId: gesture.current.pointer }, true)
         e.preventDefault()
         return
@@ -317,6 +355,11 @@ function App() {
     send('open', id)
   }
   function launch(id) {
+    if (folders[id]) {
+      chooseFolder(id)
+      panel('folder')
+      return
+    }
     if (id[0] === '@' || id[0] === ':') {
       const name = id.slice(1)
       if (name === 'battery') open('battery')
@@ -345,6 +388,16 @@ function App() {
     a ? launch(a.id) : open(fallback)
   }
   function toggle(id, target) {
+    if (target === 'home' && folders[id]) {
+      chooseFolder(id)
+      panel('manage')
+      return
+    }
+    if (target === 'home' && folderOf(layout, id)) {
+      save(unpin(layout, id))
+      alert('ホーム画面から外しました')
+      return
+    }
     const remove = layout[target].includes(id)
     if (!remove && target === 'dock' && dock.length >= 9) {
       alert('Dock には9個まで追加できます')
@@ -364,6 +417,35 @@ function App() {
     if (inLibrary)
       alert((target === 'dock' ? 'Dock' : 'ホーム画面') + (remove ? 'から外しました' : 'に追加しました'))
   }
+  function folderMenu(id, x, y) {
+    chooseFolder(id)
+    setMenu({ x, y })
+    panel('quick')
+  }
+  function pullOut(e, id) {
+    const base = writeFolder(
+      layout,
+      folderKey,
+      folder.name,
+      folder.items.filter((x) => x !== id),
+    )
+    const x = e.clientX,
+      y = e.clientY
+    gesture.current = {
+      id,
+      pointer: e.pointerId,
+      x,
+      y,
+      base,
+      area: 'home',
+      drag: true,
+      moved: true,
+      pickup: { left: x - size / 2, top: y - size / 2, width: size, height: size },
+    }
+    editing(true)
+    show('')
+    moving({ pointerId: e.pointerId, clientX: x, clientY: y, currentTarget: root.current })
+  }
   function begin(e, id, area) {
     if (e.button !== 0 || screen || !e.isPrimary || gesture.current) return
     let el = e.currentTarget
@@ -372,7 +454,15 @@ function App() {
     ;(e.target.closest('button') || el).setPointerCapture(e.pointerId)
     if (!edit && area !== 'corner' && !inLibrary)
       g.long = setTimeout(() => {
-        editing(true)
+        if (folders[id]) {
+          folderMenu(id, g.x, g.y)
+          g.quick = true
+          g.more = setTimeout(() => {
+            g.quick = false
+            show('')
+            editing(true)
+          }, 650)
+        } else editing(true)
         g.drag = !!id && area !== 'recent'
         clickBlock.current = Date.now() + 650
       }, 490)
@@ -384,13 +474,53 @@ function App() {
       y = e.clientY - g.y
     if (Math.abs(x) + Math.abs(y) > 7) {
       clearTimeout(g.long)
+      if (g.quick) {
+        clearTimeout(g.more)
+        g.quick = false
+        show('')
+        editing(true)
+      }
       g.moved = true
+    }
+    if (g.moved && !g.drag && !g.axis) {
+      if (g.area === 'corner' && y > 0 && y > Math.abs(x)) {
+        g.axis = 'center'
+        g.startY = control.grab()
+        panel('center')
+      } else if (Math.abs(x) > Math.abs(y)) {
+        g.axis = 'page'
+        pageMotion.begin(g)
+        if (!edit && current === pages.length - 1) pulling(true)
+      } else g.axis = 'other'
+    }
+    if (g.axis === 'center') {
+      control.track(g.startY + y)
+      return
+    }
+    if (g.axis === 'page') {
+      pageMotion.move(g, x)
+      return
     }
     if (g.drag && g.moved) {
       if (!g.preview) {
         // Capture on a stable ancestor so changing pages cannot lose the pointer.
         e.currentTarget.setPointerCapture(g.pointer)
-        beginPreview(g, strip.current, layout[g.area], cols, rows, current, labels)
+        beginPreview(g, strip.current, (g.base || layout)[g.area], cols, rows, current, labels)
+        if (g.area === 'home' && !g.id.startsWith('@') && !folders[g.id]) {
+          const stage = strip.current.getBoundingClientRect()
+          const style = getComputedStyle(strip.current.firstElementChild)
+          const left = parseFloat(style.paddingLeft),
+            top = parseFloat(style.paddingTop)
+          g.targets = (g.base ? pack(g.base.home, cols, rows) : pages).map((p) =>
+            p
+              .filter((t) => t.id !== g.id && t.size === 1)
+              .map((t) => ({
+                id: t.id,
+                x: left + ((t.x + 0.5) * (stage.width - 2 * left)) / cols,
+                y: stage.top + top + ((t.y + 0.5) * (stage.height - top)) / rows - (labels ? 9 : 0),
+              })),
+          )
+        }
       }
       g.translation = 'translate3d(' + (g.left + x) + 'px,' + (g.top + y) + 'px,0)'
       if (floating.current) floating.current.style.transform = g.translation
@@ -407,29 +537,75 @@ function App() {
           go(page)
         }
       }
+      const candidate = g.targets?.[page]?.find(
+        (t) => Math.hypot(t.x - e.clientX - g.ox, t.y - e.clientY - g.oy) < Math.max(17, size * 0.39),
+      )?.id
+      if (candidate !== g.candidate) {
+        clearTimeout(g.dwell)
+        g.candidate = candidate
+        if (g.merge) {
+          g.merge = null
+          setMerge(null)
+          g.index = -1
+        }
+        if (candidate)
+          g.dwell = setTimeout(() => {
+            if (gesture.current !== g || g.candidate !== candidate) return
+            g.merge = candidate
+            remember(g)
+            setMerge(candidate)
+            move({ id: g.id, area: 'home', folders: g.base?.folders, order: g.order })
+          }, 370)
+      }
+      if (g.merge) return
       const slot = closestSlot(g, e.clientX, e.clientY, page)
       if (!g.preview || (slot && slot.index !== g.index)) {
         remember(g)
         g.page = page
         g.index = slot?.index ?? g.index
         g.preview = insertAt(g.order, g.id, g.index)
-        move({ id: g.id, area: g.area, order: g.preview })
+        move({ id: g.id, area: g.area, folders: g.base?.folders, order: g.preview })
       }
-    } else if (g.moved && !g.drag && Math.abs(x) > Math.abs(y))
-      strip.current?.style.setProperty('--pull', Math.max(-160, Math.min(160, x * 0.52)) + 'px')
+    }
   }
   function end(e, cancel = false) {
     const g = gesture.current
     if (!g || g.pointer !== e.pointerId) return
     clearTimeout(g.long)
+    clearTimeout(g.more)
+    if (g.quick) clickBlock.current = Date.now() + 360
     gesture.current = null
     move(null)
-    strip.current?.style.setProperty('--pull', '0px')
+    clearTimeout(g.dwell)
+    setMerge(null)
+    if (g.axis === 'page' || g.axis === 'center') {
+      clickBlock.current = Date.now() + 260
+      if (g.axis === 'center') control.finish(true, cancel)
+      else {
+        pulling(false)
+        pageMotion.end(g, cancel)
+      }
+      return
+    }
     if (g.preview) {
       clickBlock.current = Date.now() + 340
       remember(g, floating.current?.getBoundingClientRect())
       if (cancel) go(g.origin)
-      else if (g.index !== g.from) save({ ...layout, [g.area]: g.preview })
+      else if (g.merge) {
+        const key = 'folder:' + crypto.randomUUID()
+        const next = groupOn(g.base || layout, g.id, g.merge, key)
+        const target = next.folders?.[key] ? key : g.merge
+        save(next)
+        go(
+          Math.max(
+            0,
+            pack(next.home, cols, rows).findIndex((p) => p.some((t) => t.id === target)),
+          ),
+        )
+        chooseFolder(target)
+        editing(true)
+        panel('folder')
+      } else if (g.base || g.index !== g.from) save({ ...(g.base || layout), [g.area]: g.preview })
       return
     }
     if (cancel || !g.moved) return
@@ -448,7 +624,7 @@ function App() {
     const widget = id.startsWith('@'),
       kind = id.slice(1),
       app = map.get(id) || { name: '未インストール', id },
-      name = widget ? widgetNames[kind] : app.label || app.name
+      name = widget ? widgetNames[kind] : folders[id]?.name || app.label || app.name
     const moving = drag?.id === id && drag?.area === area
     if (moving)
       return (
@@ -466,12 +642,20 @@ function App() {
     return (
       <div
         key={id}
-        className={['tile', widget ? 'wide' : ''].join(' ')}
+        className={['tile', widget ? 'wide' : '', merge === id && area === 'home' ? 'merge' : ''].join(
+          ' ',
+        )}
         data-tile={id}
         data-area={area}
         style={style}
       >
         <button
+          onContextMenu={(e) => {
+            if (!folders[id]) return
+            e.preventDefault()
+            e.stopPropagation()
+            if (!edit && !gesture.current) folderMenu(id, e.clientX, e.clientY)
+          }}
           title={name}
           className="launch"
           aria-label={name}
@@ -481,7 +665,7 @@ function App() {
           }}
           onClick={(e) => {
             e.stopPropagation()
-            if (!edit && Date.now() > clickBlock.current) {
+            if ((!edit || folders[id]) && Date.now() > clickBlock.current) {
               if (!reduce)
                 e.currentTarget.animate(
                   [
@@ -495,7 +679,9 @@ function App() {
             }
           }}
         >
-          {widget ? (
+          {folders[id] ? (
+            <FolderIcon folder={folders[id]} map={map} clear={clear} />
+          ) : widget ? (
             <Widget ctx={ctx} kind={kind} />
           ) : (
             <Art key={list ? 'ready' : 'waiting'} app={app} date={date} clear={clear} pending={!list} />
@@ -505,14 +691,14 @@ function App() {
         {edit && area !== 'floating' && area !== 'recent' && (
           <button
             className="remove"
-            aria-label={name + 'を外す'}
+            aria-label={name + (folders[id] ? 'を編集' : 'を外す')}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
               toggle(id, area)
             }}
           >
-            <Minus />
+            {folders[id] ? <SlidersHorizontal /> : <Minus />}
           </button>
         )}
       </div>
@@ -534,10 +720,17 @@ function App() {
   const background = wall === 4 && custom ? custom : '/flow.jpg'
   return (
     <main
+      ref={root}
       tabIndex={-1}
       autoFocus
-      className={(reduce ? 'quiet ' : '') + (dark ? 'night' : '')}
+      className={
+        (reduce ? 'quiet ' : '') +
+        (dark ? 'night ' : '') +
+        (screen === 'center' ? 'cc-active ' : '') +
+        (clear ? 'clear-mode' : '')
+      }
       style={{
+        '--glass-t': glass / 100,
         '--size': size + 'px',
         '--ds': ds + 'px',
         '--wd': wd + 'px',
@@ -554,7 +747,7 @@ function App() {
       onPointerUp={end}
       onPointerCancel={(e) => end(e, true)}
       onWheel={(e) => {
-        if (screen || gesture.current?.preview || Date.now() - wheel.current < 470) return
+        if (screen || gesture.current || Date.now() - wheel.current < 470) return
         let delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
         if (Math.abs(delta) > 12) {
           changePage(Math.sign(delta))
@@ -595,7 +788,18 @@ function App() {
           }
         }}
         style={{ visibility: layout ? 'visible' : 'hidden' }}
-        className={'home ' + (screen ? 'behind ' : '') + (edit ? 'editing ' : '')}
+        inert={['folder', 'rename', 'quick'].includes(screen) && !gesture.current?.quick}
+        className={
+          'home ' +
+          (screen === 'folder' || screen === 'rename'
+            ? 'folder-back '
+            : screen === 'quick'
+              ? 'menu-back '
+              : screen && screen !== 'center'
+                ? 'behind '
+                : '') +
+          (edit ? 'editing ' : '')
+        }
       >
         <header onPointerDown={(e) => begin(e)}>
           <button title="時計" onClick={() => panel('clock')}>
@@ -634,6 +838,15 @@ function App() {
             <Button icon={<Grid2X2 />} onClick={() => panel('widgets')}>
               ウィジェット
             </Button>
+            <Button
+              aria-label="新規フォルダ"
+              title="新規フォルダ"
+              icon={<FolderPlus />}
+              onClick={() => {
+                chooseFolder(null)
+                panel('manage')
+              }}
+            />
             <Button aria-label="カスタマイズ" icon={<Palette />} onClick={() => panel('options')} />
             <Button variant="filled" onClick={() => editing(false)}>
               完了
@@ -647,11 +860,7 @@ function App() {
             if (Date.now() > clickBlock.current) editing(false)
           }}
         >
-          <div
-            className="strip"
-            ref={strip}
-            style={{ transform: 'translate3d(calc(' + -current * 100 + '% + var(--pull,0px)),0,0)' }}
-          >
+          <div className="strip" ref={strip}>
             {pages.map((p, i) => (
               <div key={i} className="page" inert={i !== current && !drag ? true : undefined}>
                 {(Math.abs(current - i) <= 1 || (drag?.id && p.some((t) => t.id === drag.id))) &&
@@ -663,10 +872,11 @@ function App() {
                   )}
               </div>
             ))}
-            {(inLibrary || libraryReady) && (
+            {(inLibrary || libraryReady || pullingLibrary) && (
               <Library
                 apps={apps}
-                home={home}
+                home={[...home, ...members]}
+                onSwipeStart={(e) => begin(e, null, 'library')}
                 dock={dock}
                 toggle={toggle}
                 launch={launch}
@@ -724,6 +934,11 @@ function App() {
           </Glass>
         </footer>
       </div>
+      {merge && (
+        <div className="merge-hint">
+          {folders[merge] ? '「' + folders[merge].name + '」に追加' : '離してフォルダを作成'}
+        </div>
+      )}
       {drag && (
         <div
           className={'floating ' + (drag.area === 'dock' ? 'from-dock' : '')}
@@ -735,7 +950,27 @@ function App() {
         </div>
       )}
       {screen === 'center' && (
-        <Center {...{ sys, full, close, panel, open, launchArt, dark, setDark }} />
+        <Center {...{ sys, full, close, panel, open, launchArt, dark, setDark, control }} />
+      )}
+      {screen === 'quick' && menu && (
+        <FolderMenu
+          menu={menu}
+          close={close}
+          rename={() => panel('rename')}
+          manage={() => panel('manage')}
+          edit={() => {
+            close()
+            editing(true)
+          }}
+        />
+      )}
+      {(screen === 'folder' || screen === 'rename') && folder && (
+        <FolderView
+          {...{ folder, folderKey, map, clear, labels, launch, edit, editing, reduce, pullOut, close }}
+          rename={screen === 'rename'}
+          update={(name, items) => save(writeFolder(layout, folderKey, name, items))}
+          manage={() => panel('manage')}
+        />
       )}
       {title && (
         <Modal
@@ -747,6 +982,9 @@ function App() {
             if (!o) close()
           }}
         >
+          {screen === 'manage' && (
+            <FolderEditor {...{ folderKey, layout, apps, map }} finish={finishFolder} />
+          )}
           {screen === 'widgets' && (
             <div className="gallery">
               {Object.entries(widgetNames).map(([kind, name]) => (
@@ -765,6 +1003,22 @@ function App() {
               <div className="theme-option">
                 ダークモード
                 <Switch aria-label="ダークモード" checked={dark} onCheckedChange={setDark} />
+              </div>
+              <div className="scale-option">
+                <span>ガラスの透明度</span>
+                <Slider
+                  aria-label="ガラスの透明度"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={glass}
+                  onValueChange={setGlass}
+                />
+                <output>{glass}%</output>
+              </div>
+              <div className="theme-option">
+                クリアアイコンとウィジェット
+                <Switch aria-label="クリアアイコン" checked={clear} onCheckedChange={setClear} />
               </div>
               <strong>アイコンと配置</strong>
               {[
@@ -830,8 +1084,6 @@ function App() {
                 </Button>
               )}
               {[
-                [clear, setClear, 'クリアアイコン'],
-
                 [labels, showLabels, '名前を表示'],
                 [reduce, motion, '動きを減らす'],
               ].map(([v, fn, l]) => (

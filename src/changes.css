@@ -18,19 +18,6 @@
 }
 .veil {
   touch-action: none;
-  transition: opacity 0.15s;
-}
-.veil .center,
-.veil .output-card {
-  translate: 0 var(--rise, 0);
-  transition: translate 0.15s ease-out;
-}
-.veil.dismissing {
-  opacity: 0;
-}
-.veil.dismissing .center,
-.veil.dismissing .output-card {
-  translate: 0 -40vh;
 }
 .media .output-btn {
   border-radius: 50%;
@@ -82,7 +69,7 @@
 .scale-option > :nth-child(2) {
   flex: 1;
 }
-.scale-option span {
+.scale-option > span:first-child {
   min-width: 126px;
 }
 .scale-option output {
