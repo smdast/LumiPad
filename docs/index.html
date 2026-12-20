@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f5f8ff">
 <meta property="og:image" content="https://smdast.github.io/LumiPad/home.png">
 <link rel="icon" href="lumi.ico">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="site.css?v=1.2.0">
 </head>
 <body>
 <header class="wrap">
@@ -25,18 +25,20 @@
 <h1>いつものアプリを、<br><span>ひとつのホームに。</span></h1>
 <p>よく使うアプリは Dock に。時計やメモは、すぐ目に入る場所に。LumiPad は Windows で使える全画面ランチャーです。</p>
 <a class="download" href="https://github.com/smdast/LumiPad/releases/latest/download/LumiPad-win-x64.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>Windows 版をダウンロード</a>
-<div class="meta">x64　·　ZIP 68 MB　·　<a href="https://github.com/smdast/LumiPad/releases/tag/v1.1.0">v1.1.0</a></div>
+<div class="meta">x64　·　ZIP 68 MB　·　<a href="https://github.com/smdast/LumiPad/releases/tag/v1.2.0">v1.2.0</a></div>
 </section>
 <figure>
 <input id="home" type="radio" name="view" checked aria-label="ホーム画面">
 <input id="night" type="radio" name="view" aria-label="ダークモード">
 <input id="control" type="radio" name="view" aria-label="コントロールセンター">
+<input id="folder" type="radio" name="view" aria-label="フォルダ">
 <div class="tablet">
 <img src="home.png" width="1920" height="1080" alt="時計やカレンダー、アプリが並ぶホーム画面" fetchpriority="high">
 <img src="night.png" width="1920" height="1080" alt="暗い壁紙とアイコン、黒い時計とカレンダーのダークモード">
 <img src="center.png" width="1920" height="1080" alt="コントロールセンターの音量と明るさの操作パネル">
+<img src="folder.png" width="1920" height="1080" alt="クリア表示のフォルダにアプリが9個ずつ並ぶ様子">
 </div>
-<figcaption><label for="home">ホーム</label><label for="night">ダークモード</label><label for="control">コントロール</label></figcaption>
+<figcaption><label for="home">ホーム</label><label for="night">ダーク</label><label for="control">コントロール</label><label for="folder">フォルダ</label></figcaption>
 </figure>
 </div>
 <section class="wrap steps" id="start">
@@ -44,11 +46,13 @@
 <ol>
 <li><h3>展開して起動</h3><p>ZIP を展開し、<b>LumiPad.exe</b> を開くと全画面で起動します。<kbd>F11</kbd> でウィンドウ表示に切り替えられます。</p></li>
 <li><h3>アプリを追加</h3><p>一番右のページか <kbd>Ctrl</kbd> + <kbd>K</kbd> でライブラリを開きます。アイコンを長押しまたは右クリックして「ホーム画面に追加」を選びます。</p></li>
-<li><h3>自分好みに並べる</h3><p>ホームを長押し、または右クリック。ドラッグすると周りのアイコンが動き、置き場所に点線の枠が出ます。パレットで行数、列数、アイコンと Dock の大きさも変えられます。</p></li>
+<li><h3>自分好みに並べる</h3><p>ホームを長押しして編集を始めます。アプリを重ねて少し待つとフォルダになります。パレットでガラスの透明度や、アイコンと Dock の大きさを変えられます。</p></li>
 </ol>
+<details><summary>フォルダの使い方</summary><p>フォルダを長押しして「名称変更」を選びます。中のアプリは長押しで並べ替え、左右のスワイプでページを移動できます。枠の外へドラッグするとホームに戻り、空になったフォルダは消えます。</p></details>
+<details><summary>時計やカレンダーもクリア表示にする</summary><p>ホームを長押しし、上部のパレットから「クリアアイコンとウィジェット」をオンにします。「ガラスの透明度」を右へ動かすと壁紙が透けて見えます。</p></details>
 <details><summary>動作環境とファイルの確認</summary>
 <p>Windows x64 と <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 ランタイム</a> が必要です。.NET は同梱しています。コード署名がないため、Windows で発行元を確認できない場合があります。</p>
-<p>v1.1.0 の ZIP の SHA-256</p><code>3defd0d2ff689e8ac85aafc8b5eb4a4ec4a6ea93e32fc1a1cfeccb598642675f</code>
+<p>v1.2.0 の ZIP の SHA-256</p><code>0c66e6a2638d3cd8e81f9a4cdc0f614f194b8c541f7ae8ffc21e004141f8099e</code>
 </details>
 <details><summary>Windows と連携できる機能</summary><p>Windows のアプリ一覧に登録された項目を自動取得します。右上から下にスワイプするとコントロールセンターが開き、上にスワイプすると閉じます。ダークモード、再生デバイス、音量、メディア再生、対応画面の明るさを操作できます。Wi-Fi、Bluetooth、機内モード、集中モードは Windows 設定が開きます。</p></details>
 <details><summary>データの保存と天気の取得</summary><p>配置やメモ、写真はこの PC に保存されます。天気は都市を選択すると、その都市の座標を使い <a href="https://open-meteo.com/">Open-Meteo</a> から取得します。詳しくは <a href="https://github.com/smdast/LumiPad#保存と通信">README</a> をご覧ください。</p></details>
